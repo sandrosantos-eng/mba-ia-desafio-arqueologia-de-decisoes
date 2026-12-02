@@ -1,0 +1,57 @@
+@startuml horalis-c3
+!include <C4/C4_Component>
+
+title Horalis — C3 (Componentes do container "Aplicação Laravel", estado atual)
+
+Person(recepcao, "Recepção / Profissional")
+Person(paciente, "Paciente (app)")
+
+Container_Boundary(app, "Aplicação Laravel") {
+    Component(webControllers, "Controllers do painel", "app/Http/Controllers/*", "Agenda, agendamento, pacientes, profissionais, anexos, lista de espera")
+    Component(apiControllers, "Controllers da API v1", "app/Http/Controllers/Api/V1/*", "Autenticação, horários, agendamentos do paciente")
+    Component(tenantMiddleware, "Identificação de tenant", "app/Http/Middleware/IdentificarTenant.php", "Resolve a clínica da sessão ou do token e define o contexto da requisição")
+    Component(tenantContext, "Contexto de tenant", "app/Tenancy/TenantContext.php, BelongsToTenant.php, TenantScope.php", "Escopo global aplicado aos models Eloquent de dados da clínica")
+    Component(disponibilidade, "Serviço de disponibilidade", "app/Agenda/Disponibilidade.php", "Calcula horários livres considerando bloqueios e agendamentos")
+    Component(models, "Models de domínio", "app/Models/*", "Agendamento, Paciente, Profissional, Servico, Bloqueio, Anexo, ListaEspera, Tenant")
+    Component(criptografia, "Criptografia de dados sensíveis", "app/Criptografia/HashCpf.php", "Hash de CPF para busca; cast encrypted nos models")
+    Component(eventos, "Eventos e listeners", "app/Events/AgendamentoStatusAlterado.php, app/Listeners/*", "Reage a mudança de status: log e aviso à lista de espera")
+    Component(enfileirarLembretes, "Comando de enfileiramento", "app/Console/Commands/EnfileirarLembretes.php", "Seleciona agendamentos elegíveis e despacha jobs de lembrete")
+    Component(jobLembrete, "Job de envio de lembrete", "app/Jobs/EnviarLembreteAgendamento.php", "Processado pelo worker; monta a mensagem e delega ao canal")
+    Component(canais, "Canais de lembrete", "app/Lembretes/CanalLembrete.php, CanalComFallback.php, FabricaDeCanais.php, Canais/*", "Abstração de canal com fallback: WhatsApp -> SMS")
+    Component(anexos, "Armazenamento de anexos", "app/Anexos/ArmazenamentoAnexos.php", "Upload/download via S3 com URL pré-assinada")
+}
+
+ContainerDb(postgres, "PostgreSQL (RDS)")
+ContainerDb(redis, "Redis (ElastiCache)")
+Container(s3, "S3 (anexos)")
+System_Ext(whatsapp, "WhatsApp Cloud API")
+System_Ext(twilio, "Twilio (SMS)")
+
+Rel(recepcao, webControllers, "HTTP, sessão")
+Rel(paciente, apiControllers, "HTTP, token Sanctum")
+
+Rel(webControllers, tenantMiddleware, "Passa pelo middleware 'tenant'")
+Rel(apiControllers, tenantMiddleware, "Passa pelos middlewares 'auth:sanctum' + 'tenant'")
+Rel(tenantMiddleware, tenantContext, "Define o tenant da requisição")
+Rel(tenantContext, models, "Aplica escopo global (tenant_id)")
+
+Rel(webControllers, disponibilidade, "Consulta horários livres")
+Rel(apiControllers, disponibilidade, "Consulta horários livres")
+Rel(webControllers, models, "Lê/grava agendamento, paciente, etc.")
+Rel(apiControllers, models, "Lê/grava agendamento, paciente, etc.")
+Rel(models, criptografia, "Gera hash de CPF, usa cast encrypted")
+Rel(models, postgres, "Eloquent/PDO")
+
+Rel(webControllers, eventos, "Dispara ao alterar status do agendamento")
+Rel(webControllers, anexos, "Upload/download de anexo")
+Rel(anexos, s3, "put/get, URL pré-assinada")
+
+Rel(enfileirarLembretes, models, "Seleciona agendamentos elegíveis")
+Rel(enfileirarLembretes, redis, "Despacha job na fila notificacoes")
+Rel(jobLembrete, redis, "Consumido pelo worker")
+Rel(jobLembrete, canais, "Delega envio ao canal disponível")
+Rel(canais, whatsapp, "Canal principal")
+Rel(canais, twilio, "Canal de fallback")
+
+SHOW_LEGEND()
+@enduml

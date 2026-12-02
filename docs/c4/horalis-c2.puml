@@ -1,0 +1,40 @@
+@startuml horalis-c2
+!include <C4/C4_Container>
+
+title Horalis — C2 (Containers, estado atual)
+
+Person(recepcao, "Recepção / Profissional", "Equipe da clínica")
+Person(paciente, "Paciente", "Usuário do app mobile")
+
+System_Boundary(horalis, "Horalis") {
+    Container(app, "Aplicação Laravel", "PHP 8.2 / Laravel 10, nginx + PHP-FPM", "Painel Blade e API REST /api/v1, atrás de balanceador de carga, múltiplas instâncias")
+    Container(worker, "Worker de filas", "php artisan queue:work (container dedicado)", "Processa a fila 'notificacoes': envio de lembretes de consulta")
+    Container(scheduler, "Scheduler", "php artisan schedule:work (container dedicado)", "Dispara lembretes:enfileirar a cada 10 minutos")
+    ContainerDb(postgres, "Banco de dados", "PostgreSQL (Amazon RDS)", "Schema único, multi-tenant por tenant_id; CPF e notas clínicas criptografados em nível de campo")
+    ContainerDb(redis, "Redis", "Amazon ElastiCache", "Fila de jobs, cache de locks e sessões HTTP compartilhadas entre instâncias")
+    Container(s3, "Armazenamento de anexos", "Amazon S3", "Arquivos de agendamento, acesso somente por URL pré-assinada de curta duração")
+}
+
+System_Ext(whatsapp, "WhatsApp Cloud API (Meta)", "Canal principal de lembretes")
+System_Ext(twilio, "Twilio", "Canal de fallback (SMS)")
+System_Ext(sentry, "Sentry", "Coleta de erros")
+
+Rel(recepcao, app, "Usa o painel", "HTTPS")
+Rel(paciente, app, "Usa a API /api/v1", "HTTPS/JSON, Sanctum (token)")
+
+Rel(app, postgres, "Lê e escreve dados", "TCP, Eloquent/PDO")
+Rel(app, redis, "Sessão HTTP, lock de lembrete e produz jobs", "TCP, Redis protocol")
+Rel(app, s3, "Grava/lê anexos, gera URL pré-assinada", "HTTPS, S3 API")
+Rel(app, sentry, "Reporta erros", "HTTPS")
+
+Rel(scheduler, app, "Dispara comando artisan no mesmo código-base", "CLI, mesmo container de imagem")
+Rel(scheduler, redis, "Agenda a execução do comando", "TCP")
+
+Rel(worker, redis, "Consome jobs da fila notificacoes", "TCP, Redis protocol")
+Rel(worker, postgres, "Lê agendamento/paciente, grava lembrete_enviado_em", "TCP, Eloquent/PDO")
+Rel(worker, whatsapp, "Envia lembrete (canal principal)", "HTTPS")
+Rel(worker, twilio, "Envia lembrete (fallback)", "HTTPS")
+Rel(worker, sentry, "Reporta erros", "HTTPS")
+
+SHOW_LEGEND()
+@enduml
