@@ -5,7 +5,7 @@ relacoes:
   - amends: [ADR-005](ADR-005-abstracao-de-canal-de-lembrete-com-sms-via-twilio.md)
 ---
 
-# ADR-012: WhatsApp via Cloud API como canal principal de lembretes, com fallback para SMS
+# ADR-011: WhatsApp via Cloud API como canal principal de lembretes, com fallback para SMS
 
 ## Status
 

@@ -2,14 +2,14 @@
 status: Accepted
 data: 2020-03-10
 relacoes:
-  - amended by: [ADR-012](ADR-012-whatsapp-cloud-api-como-canal-principal-de-lembretes.md)
+  - amended by: [ADR-011](ADR-011-whatsapp-cloud-api-como-canal-principal-de-lembretes.md)
 ---
 
 # ADR-005: Abstração de canal de lembrete (`CanalLembrete`), com SMS via Twilio
 
 ## Status
 
-Accepted — amended by [ADR-012](ADR-012-whatsapp-cloud-api-como-canal-principal-de-lembretes.md)
+Accepted — amended by [ADR-011](ADR-011-whatsapp-cloud-api-como-canal-principal-de-lembretes.md)
 
 ## Contexto
 
@@ -36,11 +36,11 @@ Introduzir uma interface `CanalLembrete` (com método `enviar($paciente, $mensag
 ### Positivas
 
 - O job de envio de lembrete (`EnviarLembreteAgendamento`) deixou de depender de um mecanismo de entrega específico.
-- A extensibilidade projetada se confirmou na prática: a adição do WhatsApp em 2023 ([ADR-012](ADR-012-whatsapp-cloud-api-como-canal-principal-de-lembretes.md)) exigiu apenas uma nova implementação da interface, "quase não mexendo no job" (relato de Marcos Teixeira no Slack).
+- A extensibilidade projetada se confirmou na prática: a adição do WhatsApp em 2023 ([ADR-011](ADR-011-whatsapp-cloud-api-como-canal-principal-de-lembretes.md)) exigiu apenas uma nova implementação da interface, "quase não mexendo no job" (relato de Marcos Teixeira no Slack).
 
 ### Negativas
 
-- A escolha de canal única e global (via `.env`), sem seleção por clínica ou por paciente, foi uma simplificação deliberada que permaneceu até a introdução do campo `aceita_whatsapp` por paciente em 2023 (ver [ADR-012](ADR-012-whatsapp-cloud-api-como-canal-principal-de-lembretes.md)) — até então, não havia granularidade de canal por paciente.
+- A escolha de canal única e global (via `.env`), sem seleção por clínica ou por paciente, foi uma simplificação deliberada que permaneceu até a introdução do campo `aceita_whatsapp` por paciente em 2023 (ver [ADR-011](ADR-011-whatsapp-cloud-api-como-canal-principal-de-lembretes.md)) — até então, não havia granularidade de canal por paciente.
 - Dependência de um provedor externo (Twilio) com custo por mensagem, posteriormente apontado como fator de custo relevante frente ao WhatsApp.
 
 ## Evidências
