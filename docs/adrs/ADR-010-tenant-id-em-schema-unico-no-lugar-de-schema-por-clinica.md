@@ -50,13 +50,29 @@ Riscos discutidos e mitigação definida na própria ata: consultas que fujam do
 
 Um efeito colateral citado (redução do número de conexões/metadados, possibilidade de instância RDS menor) foi explicitamente registrado como **não sendo o motivo da decisão** — Rafael pediu que a mudança não fosse vendida internamente como economia, porque "o motivo é o deploy".
 
+## Divergência de fontes sobre o motivo
+
+As fontes divergem explicitamente sobre por que a unificação foi feita, e essa divergência precisa ficar registrada, não resolvida silenciosamente:
+
+- **Ata de 2022-05-20** (`contexto/atas/2022-05-20-reuniao-tenancy.md`), escrita por Marcos Teixeira no dia da própria reunião de decisão: o motivo é o incidente de deploy (tempo de migration crescendo com o número de clínicas e estado misto durante o deploy). A redução de custo de infraestrutura é citada como "efeito colateral bem-vindo", e a ata registra que **Rafael pediu explicitamente para não vender a mudança como economia internamente**, porque "o motivo é o deploy".
+- **Slack `#geral`, 2023-10-17** (`contexto/slack/geral.md`): mais de um ano depois, montando uma apresentação para o conselho, Helena Duarte pergunta "a unificação do banco foi pra economizar no RDS, né?", e Thiago Fonseca confirma apenas que "a conta caiu bastante depois disso" — sem contestar a premissa de Helena nem reafirmar o motivo original do deploy.
+
+**Esta ADR adota a ata de 2022-05-20 como fonte do motivo**, pelos seguintes critérios:
+
+1. **Proximidade temporal e autoria.** A ata foi escrita no mesmo dia da reunião em que a decisão foi tomada, por um dos participantes técnicos diretamente envolvidos (Marcos Teixeira), registrando a deliberação enquanto ela acontecia. A fala de Helena é uma lembrança reconstruída 17 meses depois, fora do contexto técnico original.
+2. **Papel de quem fala.** Helena (CEO) está preparando uma narrativa para o conselho sobre custo — um contexto que favorece naturalmente uma explicação em termos de economia, mesmo que não tenha sido o motivo técnico. A pergunta dela ("né?") tem tom de confirmação de algo que ela já assumia, não de quem estava na decisão original.
+3. **A resposta de Thiago não confirma o motivo, só o efeito.** "A conta caiu bastante depois disso" é consistente com a própria ata (que já previa essa consequência como efeito colateral bem-vindo) e não é uma afirmação de que essa tenha sido a motivação da equipe técnica em maio de 2022.
+4. **Registro explícito e deliberado contra essa narrativa.** A ata não é omissa sobre o ponto — ela registra que Rafael **antecipou e rejeitou ativamente** essa mesma leitura ainda em 2022, o que pesa mais do que uma lembrança posterior não contestada.
+
+Fica registrado, portanto, que a explicação de custo circula internamente na empresa (inclusive em material para o conselho) como se fosse o motivo da decisão, mas essa não é a leitura que esta ADR adota como motivo da escolha — apenas como consequência observada depois.
+
 ## Consequências
 
 ### Positivas
 
 - A migration do schema passou a rodar uma única vez, independente do número de clínicas, eliminando a causa raiz do incidente de 2022-04-12.
 - O deploy deixou de ter estado misto: a tabela tem a coluna nova para todo mundo, ou não tem para ninguém.
-- Efeito colateral (não motivador) de redução de custo de infraestrutura, mencionado por Thiago Fonseca e Helena Duarte em 2023-10-17.
+- Efeito colateral (não motivador — ver "Divergência de fontes sobre o motivo" acima) de redução de custo de infraestrutura, observado por Thiago Fonseca e mencionado por Helena Duarte em 2023-10-17.
 
 ### Negativas
 
