@@ -59,8 +59,8 @@ As fontes divergem explicitamente sobre por que a unificação foi feita, e essa
 
 **Esta ADR adota a ata de 2022-05-20 como fonte do motivo**, pelos seguintes critérios:
 
-1. **Proximidade temporal e autoria.** A ata foi escrita no mesmo dia da reunião em que a decisão foi tomada, por um dos participantes técnicos diretamente envolvidos (Marcos Teixeira), registrando a deliberação enquanto ela acontecia. A fala de Helena é uma lembrança reconstruída 17 meses depois, fora do contexto técnico original.
-2. **Papel de quem fala.** Helena (CEO) está preparando uma narrativa para o conselho sobre custo — um contexto que favorece naturalmente uma explicação em termos de economia, mesmo que não tenha sido o motivo técnico. A pergunta dela ("né?") tem tom de confirmação de algo que ela já assumia, não de quem estava na decisão original.
+1. **Proximidade temporal e autoria.** A ata foi escrita no dia da reunião em que a decisão foi tomada, por um dos participantes (Marcos Teixeira), e Rafael Lima avisou no `#arquitetura` no mesmo dia que ela estava no Notion "com os responsáveis". A fala de Helena é uma lembrança de 17 meses depois.
+2. **Quem estava na decisão.** A lista de participantes da ata é Rafael Lima, Juliana Prado, Marcos Teixeira, Thiago Fonseca e Beatriz Nogueira. Helena Duarte não participou da reunião em que a unificação foi escolhida; a fala dela de 2023 é sobre uma decisão que ela não acompanhou de dentro, feita enquanto montava uma apresentação sobre custo para o conselho.
 3. **A resposta de Thiago não confirma o motivo, só o efeito.** "A conta caiu bastante depois disso" é consistente com a própria ata (que já previa essa consequência como efeito colateral bem-vindo) e não é uma afirmação de que essa tenha sido a motivação da equipe técnica em maio de 2022.
 4. **Registro explícito e deliberado contra essa narrativa.** A ata não é omissa sobre o ponto — ela registra que Rafael **antecipou e rejeitou ativamente** essa mesma leitura ainda em 2022, o que pesa mais do que uma lembrança posterior não contestada.
 

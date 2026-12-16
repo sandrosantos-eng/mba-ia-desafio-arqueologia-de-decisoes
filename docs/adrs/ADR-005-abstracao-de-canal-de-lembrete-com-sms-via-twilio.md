@@ -13,19 +13,23 @@ Accepted — amended by [ADR-011](ADR-011-whatsapp-cloud-api-como-canal-principa
 
 ## Contexto
 
-Em 2020-03-10, Helena Duarte relatou que, após conversar com 6 clínicas, a reclamação comum era que pacientes não liam o e-mail de lembrete; a Odonto Vila Mariana media 22% de faltas em fevereiro. Clínicas pediam SMS e, com reservas sobre a burocracia da API oficial, também WhatsApp no futuro. A equipe avaliou manter apenas e-mail com ajustes de texto/horário, mas concluiu que o problema era o canal, não o conteúdo.
+Em 2020-03-10, Helena Duarte relatou no `#arquitetura` que as 6 clínicas com quem tinha conversado naquela semana diziam a mesma coisa: paciente não lê e-mail. A Odonto Vila Mariana mediu faltas de 22% em fevereiro. As clínicas pediam SMS e muitas pediam WhatsApp.
 
 ## Opções consideradas
 
-### Opção A — Manter apenas e-mail, ajustando horário/texto do lembrete
+### Opção A — Continuar só no e-mail, mudando texto e horário
 
-**Descartada**: Helena e Rafael concordaram que o problema não era o momento do envio, e sim que o paciente simplesmente não abria o e-mail.
+Proposta por Marcos Teixeira: mandar 24 horas antes e de novo 2 horas antes.
 
-### Opção B — Integrar WhatsApp oficial imediatamente
+**Descartada**: Helena respondeu que o paciente não abre o e-mail, "não é questão de horário", e Rafael Lima concordou que ficar só no e-mail não resolvia as faltas.
 
-**Descartada por ora**: a API oficial de WhatsApp era considerada "bem burocrática" na época; o SMS foi visto como solução mais rápida de entregar, com o WhatsApp deixado como evolução prevista.
+### Opção B — WhatsApp já
 
-### Opção C — SMS via Twilio, por trás de uma interface de canal plugável (escolhida)
+**Descartada naquele momento**: Juliana Prado disse que o WhatsApp oficial era "bem burocrático" e que SMS dava para fazer rápido. Helena pediu para deixar o sistema preparado para um WhatsApp futuro.
+
+### Opção C — SMS por provedor externo (Twilio), atrás de uma interface de canal (escolhida)
+
+Rafael Lima: "provedor externo, não vou inventar nada. olhei o Twilio, API simples e tem número brasileiro". As fontes não registram comparação com outros provedores de SMS; o motivo da escolha do Twilio é só o citado por Rafael.
 
 ## Decisão
 

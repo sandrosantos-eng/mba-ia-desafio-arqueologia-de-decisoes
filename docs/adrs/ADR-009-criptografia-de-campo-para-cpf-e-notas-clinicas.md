@@ -12,7 +12,7 @@ Accepted
 
 ## Contexto
 
-A equipe avaliava unificar os dados de todas as clínicas em uma base única, abandonando o isolamento por schema (ver [ADR-002](ADR-002-isolamento-multitenant-por-schema-de-clinica.md) e [ADR-010](ADR-010-tenant-id-em-schema-unico-no-lugar-de-schema-por-clinica.md)). Em 2022-05-03, a equipe consultou Paula Mendes, DPO (consultoria externa), sobre o impacto dessa mudança do ponto de vista da LGPD. No e-mail de resposta, Paula apontou que a separação física por schema hoje fornecia, "de graça", um nível de proteção que se perderia com a unificação, e recomendou criptografia em nível de campo para dados sensíveis antes de qualquer unificação.
+Depois do incidente de deploy de 2022-04-12, a equipe passou a avaliar unificar os dados de todas as clínicas numa base única, abandonando o isolamento por schema (ver [ADR-002](ADR-002-isolamento-multitenant-por-schema-de-clinica.md) e [ADR-010](ADR-010-tenant-id-em-schema-unico-no-lugar-de-schema-por-clinica.md)). Rafael Lima e Helena Duarte consultaram Paula Mendes, DPO de consultoria externa, numa call em 2022-05-02. Na resposta por e-mail, em 2022-05-03, Paula escreveu que unificar "não é proibido, mas muda o nível de proteção que hoje vem 'de graça' pela separação", e recomendou criptografia em nível de campo antes de qualquer unificação. Rafael respondeu em 2022-05-04 confirmando que fariam a criptografia antes da unificação, e encaminhou a decisão ao time no mesmo dia.
 
 ## Opções consideradas
 
@@ -38,8 +38,8 @@ Adotar criptografia de campo via o cast `encrypted` do Laravel para `cpf` e `not
 
 ### Negativas
 
-- Exige gestão de duas chaves segregadas do banco (criptografia e HMAC), aumentando a superfície operacional (rotação, custódia).
-- Qualquer busca ou relatório que precisasse olhar o CPF em texto claro fora da aplicação (ex.: consulta direta ao banco para suporte) deixou de ser trivial — trade-off aceito e recomendado explicitamente pela DPO.
+- Passa a haver duas chaves que, pela orientação da DPO, ficam separadas do banco: a de criptografia e a do hash do CPF.
+- Quem consulta a tabela diretamente vê apenas texto embaralhado em `cpf` e `notas_clinicas`, como a DPO pretendia. A busca por CPF só funciona pelo `cpf_hash`, e os dados que já existiam precisaram ser convertidos por um comando próprio em todos os schemas da época (commit `1896d92`).
 
 ## Evidências
 

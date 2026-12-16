@@ -1,70 +1,110 @@
 # Arqueologia de Decisões: Horalis
 
-> O enunciado original deste desafio pode ser lido no [`README.md` do commit `683762f`](https://github.com/devfullcycle/mba-ia-desafio-arqueologia-de-decisoes/blob/683762f/README.md), o commit do repositório base que o introduziu. Este README conta o processo de reconstrução das decisões arquiteturais da Horalis, não o enunciado em si.
+> O enunciado do desafio está no [repositório base](https://github.com/devfullcycle/mba-ia-desafio-arqueologia-de-decisoes), no `README.md` do commit `683762f`. Este README descreve o processo de reconstrução das decisões arquiteturais da Horalis.
 
 ## Sobre o trabalho
 
-A Horalis é um SaaS de agendamento para clínicas no ar desde 2019, sem nenhuma decisão arquitetural registrada em seis anos e meio de histórico. O trabalho aqui foi reconstruir, a partir do código, do `git log` completo (abril/2019 a novembro/2025, 172 commits de 7 pessoas) e dos rastros incompletos em `contexto/`, `docs/ARQUITETURA.md` e `docs/postmortems/`, as decisões que moldaram o sistema e o retrato da arquitetura como ela está hoje — sem inventar motivo, alternativa ou consequência que as fontes não sustentassem.
+A Horalis é um SaaS de agendamento para clínicas, no ar desde 2019, sem nenhuma decisão arquitetural registrada. O histórico do repositório base vai de abril de 2019 a novembro de 2025: são 163 commits até `683762f`, 162 deles de seis pessoas da Horalis e um que adiciona o enunciado. O trabalho foi reconstruir, a partir do código, do `git log` e dos rastros em `contexto/`, `docs/ARQUITETURA.md` e `docs/postmortems/`:
+
+- as decisões que moldaram o sistema, em 11 ADRs;
+- o retrato da arquitetura no HEAD, no HLD e nos diagramas C4.
+
+Onde as fontes não dizem por que algo foi feito, que alternativas existiram ou quem decidiu, a ADR marca **Needs Input** em vez de preencher a lacuna.
 
 ## Ferramentas de IA utilizadas
 
-- **Cursor (agente com acesso a shell e ao filesystem do repositório)** — usado como condutor único de todo o trabalho: leitura do `git log`, dos rastros em `contexto/`, do código em `app/`, `routes/`, `database/migrations/` e `docker-compose.yml`; redação de todas as ADRs, do índice, do HLD e dos diagramas C4; validação da compilação dos `.puml` com `plantuml.jar` via shell.
+- **Cursor, em modo agente**, com acesso ao terminal e aos arquivos do repositório. Foi usado para:
+  - ler o `git log` completo, os rastros, o código, as migrations e o `docker-compose.yml`;
+  - escrever as ADRs, o índice, o HLD e os diagramas C4;
+  - conferir hashes com `git cat-file -e` e caminhos com `git log -- <caminho>`;
+  - compilar os `.puml` com `java -jar plantuml.jar -checkonly`.
 
-Não foram usados os plugins de ADR/C4 do marketplace do curso (`claude-mkt-place`) nesta sessão — o agente de IA usado já tinha acesso direto a terminal e ao git, o que a própria dica do enunciado identifica como suficiente para evitar o tropeço do clone raso.
+Os plugins de ADR e C4 do marketplace do curso não foram usados: o agente já tinha terminal e o histórico completo do git, que é o que evita o tropeço do clone raso.
 
 ## Como organizei o trabalho
 
-Segui a ordem sugerida pelo próprio enunciado, que é também a ordem de dependência dos artefatos entre si:
+1. **Fontes antes de qualquer documento.**
+   - Li `contexto/LEIA-ME.md`, `docs/ARQUITETURA.md`, o postmortem, as duas atas, o e-mail da DPO e os dois canais do Slack.
+   - Rodei o `git log --reverse` completo, com hash, data, autor e mensagem.
+   - Cruzei cada evento dos rastros com o commit correspondente.
+2. **Código no HEAD.** Conferi em `app/`, `routes/`, `config/`, `database/migrations/` e `docker-compose.yml` o que é atual. Muito do que o `docs/ARQUITETURA.md` descreve já não existe: schema por clínica, lembrete síncrono por e-mail e disco local.
+3. **Candidatas e regra dos 3 Es.**
+   - 11 decisões entraram como ADR.
+   - 8 candidatas ficaram na lista de descartadas do índice, cada uma com o critério que não atende.
+4. **ADRs em ordem cronológica.**
+   - Cada uma cita commit, caminho e rastro quando existe.
+   - Relações `supersedes` e `amends` estão declaradas nos dois lados.
+   - A ADR-010 registra a divergência entre a ata e a fala posterior da Helena.
+5. **Índice.** O índice tem a linha do tempo e um Mermaid com exatamente as seis relações declaradas no frontmatter das ADRs.
+6. **HLD, depois as ADRs.** Cada escolha descrita no HLD aponta para a ADR vigente.
+7. **C4, depois o HLD.** Os diagramas mostram os mesmos containers e componentes do HLD, e cada nível foi compilado com `-checkonly`.
+8. **Revisões.** A entrega passou por três rodadas de correção pedidas na avaliação. Na terceira, além dos dois pontos apontados, auditei todas as ADRs, o índice, o HLD, os diagramas e este README contra as fontes; as correções estão na lista de erros abaixo.
 
-1. **Levantamento de fontes primeiro, sem gerar nenhum documento.** Li `contexto/LEIA-ME.md` (que explica o que entrou e o que se perdeu no material exportado), depois `docs/ARQUITETURA.md` (2019), `docs/postmortems/2022-04-12-deploy-travado.md`, as duas atas (`contexto/atas/`), o e-mail da DPO (`contexto/emails/`) e os dois canais do Slack exportados (`contexto/slack/`) por completo.
-2. **`git log` completo, em ordem cronológica, com hash + data + autor + mensagem**, levado para dentro do próprio contexto da sessão (evitando o tropeço do clone raso citado no enunciado). Cruzei essa linha do tempo com os rastros para identificar que eventos no Slack/atas correspondiam a que commits.
-3. **Exploração do código no HEAD** (`app/`, `routes/`, `database/migrations/`, `docker-compose.yml`, `composer.json`) para confirmar o que é atual e descartar o que os rastros descreviam mas o código já não sustenta (ex.: `docs/ARQUITETURA.md` descreve schema-por-clínica e lembrete síncrono, ambos superados no HEAD).
-4. **Lista de decisões candidatas**, cruzando fontes: identifiquei 11 decisões que atendiam à regra dos 3 Es (estrutural, evidente, estável) e 6 candidatas que não atendiam — essas ficaram na lista de descartados do índice, não nas ADRs.
-5. **ADRs**, uma por decisão, em ordem cronológica — cada uma escrita só depois de eu confirmar pelo menos um commit (hash) e um rastro (quando existia) que sustentasse contexto, alternativas e motivo.
-6. **Índice (`docs/adrs/README.md`)**, com a linha do tempo, o grafo Mermaid das relações (supersedes/amends/depends on extraídas dos metadados de cada ADR) e a lista de descartados.
-7. **HLD**, escrito depois das ADRs, para poder linkar cada escolha descrita à ADR vigente (nunca à superseded).
-8. **C4**, escrito depois do HLD, descrevendo exatamente os mesmos containers/componentes — e validado com `plantuml.jar -checkonly` a cada nível concluído, não só no final (seguindo a terceira dica do enunciado).
-9. **Este README**, por último, para poder descrever com precisão as iterações reais.
+## Prompts usados
 
-## Prompts usados ou adaptados
-
-Dois exemplos representativos do fluxo real de investigação:
-
-```
-Leia contexto/LEIA-ME.md, docs/ARQUITETURA.md, docs/postmortems/2022-04-12-deploy-travado.md,
-as duas atas em contexto/atas/, o e-mail em contexto/emails/ e os dois arquivos em
-contexto/slack/ por completo. Depois rode `git log --all --reverse --date=short
---pretty=format:'%h|%ad|%an|%s'` e me devolva a saída completa. Não gere nenhuma ADR
-ainda — eu preciso primeiro cruzar cada evento dos rastros com o commit correspondente,
-e marcar o que as fontes dizem claramente por que foi feito versus o que é só a
-implementação sem explicação registrada.
-```
+O primeiro prompt veio depois de eu colar o enunciado completo na conversa:
 
 ```
-Para a decisão de unificar os schemas em um schema único com tenant_id: cite na ADR
-pelo menos um commit de cada responsável da tabela de "próximos passos" da ata de
-2022-05-20, não só o commit mais visível. E separe claramente, na seção de
-consequências, o efeito colateral de custo de infraestrutura — que a própria ata diz
-explicitamente que NÃO foi o motivo da decisão — da causa real (o incidente de
-deploy). Se eu não citar isso como "não foi motivo", um leitor desavisado da ADR pode
-achar que foi economia.
+pode começar a desenvolver o desafio
+```
+
+Os de revisão eram o feedback da avaliação colado na íntegra. Este foi o da segunda rodada:
+
+```
+verifique se realmente o que foi validado faz sentido — A ADR-010 trata a fala da
+Helena no #geral de 2023-10-17 ('a unificação do banco foi pra economizar no RDS')
+como 'efeito colateral', mas essa fala contradiz a ata de 2022-05-20, que diz que a
+economia não foi o motivo e que o motivo era o deploy. Registre na ADR as duas versões
+do motivo e justifique por que a ata, escrita na reunião da decisão, prevalece sobre a
+lembrança de 2023. Reveja esse ponto e envie novamente.
+```
+
+Este foi o da terceira rodada, que também pedia a auditoria completa:
+
+```
+A ADR-008 (anexos no S3 e sessões no Redis) afirma que o armazenamento compartilhado
+foi a 'única solução discutida', mas o thread do #arquitetura de 2021-08-10 só traz o
+diagnóstico e a decisão, sem alternativa nenhuma, e a ADR não marca Needs Input nas
+alternativas. Troque esse trecho por Needs Input, dizendo o que falta saber sobre
+outras opções avaliadas. No Mermaid do índice, a seta ADR-004 → ADR-005 (relates to)
+não existe nos metadados de nenhuma das duas ADRs: declare a relação ou remova a seta.
+preciso que vc revise todo o projeto e corrija o que precisa para concluir de fato
 ```
 
 ## Erros concretos da IA que peguei e corrigi
 
-1. **Confundir "efeito colateral mencionado" com "motivo da decisão" na unificação de tenant (ADR-010).** Na primeira passada de redação, a seção de consequências positivas da ADR sobre a migração de schema-por-clínica para `tenant_id` único citava a redução de custo de infraestrutura como uma das razões da escolha. Ao reler a ata (`contexto/atas/2022-05-20-reuniao-tenancy.md`), ela registra explicitamente o contrário: *"Não foi motivo da escolha; Rafael pediu para não vender a mudança internamente como economia, porque o motivo é o deploy."* Corrigi a ADR para citar a economia apenas como consequência observada depois (com a fonte do Slack de 2023-10-17), nunca como motivo da decisão.
-2. **Tratar a extração do serviço de disponibilidade (commit `e3b2252`, 2025-01-21) como uma ADR própria.** A primeira lista de candidatos incluía essa extração como uma decisão arquitetural isolada, pelo peso que "introduzir um serviço" pode parecer ter. Ao aplicar a regra dos 3 Es, percebi que não havia alternativa registrada nem mudança de comportamento/contrato externo — é um refactor interno de organização de código, não uma decisão estrutural. Movi para a lista de descartados do índice, com a justificativa explícita de por que falha o critério "estrutural".
-3. **Citar o caminho `database/migrations/tenant/...` como se existisse no HEAD.** Numa primeira versão da ADR-002 (schema por clínica), citei esse diretório sem registrar que ele foi removido no commit `827b1b7` ("refactor: remove schema por clínica"). O critério de evidência do desafio exige que o caminho exista no HEAD *ou* em algum commit da `main` — confirmei com `git log --oneline -- 'database/migrations/tenant/*'` que o histórico sustenta a citação, e ajustei o texto da ADR para deixar explícito que é um caminho histórico, hoje removido, não um caminho vigente.
-4. **Registrar como ADR uma POC revertida, e criar um arquivo fora das pastas permitidas.** Na primeira entrega, tratei a POC de busca com Laravel Scout + Meilisearch como uma ADR própria (status Rejected) e copiei o enunciado original para `docs/ENUNCIADO.md`. Duas revisões apontaram o problema: a POC foi tratada pela própria equipe como experimento com prazo e critério de decisão definidos de antemão, revertida por completo (três commits de `revert` na mesma data), sem se fixar como parte da arquitetura — falha o critério de **estabilidade** da regra dos 3 Es, então não é matéria de ADR; e `docs/ENUNCIADO.md` ficava fora de `docs/adrs/`, `docs/HLD.md`, `docs/c4/` e `README.md`, as únicas pastas/arquivos em que o trabalho pode ficar. Corrigi removendo `docs/ENUNCIADO.md` (o enunciado passa a ser referenciado só por link, no topo deste README) e `docs/adrs/ADR-011-busca-de-pacientes-com-meilisearch-rejeitada.md`, renumerando a ADR do WhatsApp de 012 para 011 para manter a numeração sem buracos, e movendo o Meilisearch para a lista de candidatos descartados em `docs/adrs/README.md`.
-5. **Tratar uma fala tardia como se não contradissesse a fonte primária da decisão, em vez de registrar a divergência.** A ADR-010 (unificação de schema para `tenant_id`) já citava a ata de 2022-05-20 dizendo que a economia de infraestrutura "não foi o motivo da escolha", mas só depois de uma revisão percebi que a fala de Helena Duarte no Slack em 2023-10-17 ("a unificação do banco foi pra economizar no RDS, né?") contradiz diretamente essa ata, e eu tinha tratado as duas como se concordassem, só com um "efeito colateral" mencionado por ambas sem registrar que uma delas inverte o motivo. Corrigi criando uma seção própria ("Divergência de fontes sobre o motivo") na ADR-010, com as duas versões lado a lado e a justificativa de por que a ata — escrita no dia da decisão, pelo participante técnico que a redigiu — prevalece sobre uma lembrança reconstruída 17 meses depois, num contexto (apresentação para o conselho) que favorece a narrativa de economia independentemente do motivo técnico original.
+1. **Arquivo fora das pastas permitidas e POC revertida tratada como ADR.**
+   - O que aconteceu: a primeira entrega copiou o enunciado para `docs/ENUNCIADO.md` e registrou como ADR-011 a POC do Meilisearch, revertida em junho de 2023.
+   - Correção: removi o arquivo e deixei só o link no topo deste README. A POC virou o candidato descartado nº 6, porque falha o critério de estabilidade, e a ADR do WhatsApp foi renumerada para 011 (commit `1fb9ffa`).
+2. **Divergência de fontes tratada como concordância.**
+   - O que aconteceu: a ADR-010 chamava de "efeito colateral" a fala da Helena de 2023-10-17, que atribui a unificação à economia no RDS. Essa fala contradiz a ata de 2022-05-20.
+   - Correção: a ADR agora tem uma seção com as duas versões do motivo. Ela explica por que a ata prevalece: foi escrita na reunião da decisão, e a Helena não estava presente (commit `2b27a40`).
+3. **Alternativa e relação inventadas.**
+   - O que aconteceu: a ADR-008 dizia que o armazenamento compartilhado foi a "única solução discutida", sem fonte. O Mermaid do índice tinha uma seta ADR-004 → ADR-005 que não existia nos metadados.
+   - Correção: troquei a frase por Needs Input, dizendo o que falta saber, e removi a seta. Hoje o Mermaid tem as mesmas seis relações do frontmatter.
+4. **Leitura errada de uma fonte (ADR-011).**
+   - O que aconteceu: a ADR dizia que os 18% de faltas eram "o resultado do piloto com WhatsApp já ativo".
+   - O que a fonte diz: no `#geral` de 2023-09-12, Rafael escreveu "o SMS é o 18% do piloto", ou seja, 18% era o patamar com SMS e 11% com WhatsApp. A ADR também dizia que em 2020 os lembretes saíam por SMS, quando o canal era único e configurado no `.env`.
+   - Correção: reescrevi a ADR.
+5. **HLD e C4 descrevendo o que o código não faz.**
+   - O que aconteceu:
+     - o HLD listava um canal de e-mail que não existe no HEAD e dizia que a lista de espera avisa pacientes, quando o listener só grava `avisado_em` e escreve no log;
+     - o C2 tinha uma relação scheduler → app que não existe e não mostrava o nginx;
+     - o índice citava `dd800dc` como origem do plano de microsserviço, mas o texto entrou no `docs/ARQUITETURA.md` em `fd9a487`.
+   - Correção: conferi tudo no código e no `git log -S` e corrigi.
+6. **Afirmações sem fonte em outras ADRs.** A auditoria também encontrou motivo e alternativas preenchidos sem fonte:
+   - ADR-003: lembrete síncrono;
+   - ADR-006: REST versus GraphQL;
+   - ADR-007: ida para a AWS.
+
+   Em cada caso, troquei o trecho pelo que a fonte diz ou por Needs Input.
+
+Os itens 3 a 6 estão no commit da terceira rodada de revisão.
 
 ## Como navegar a entrega
 
-Ordem de leitura sugerida:
-
-1. [`docs/adrs/README.md`](docs/adrs/README.md) — índice: linha do tempo das 11 ADRs, grafo de relações (Mermaid) e os candidatos avaliados e descartados.
-2. [`docs/adrs/`](docs/adrs/) (`ADR-001` a `ADR-011`) — cada decisão isolada, com contexto, opções consideradas, decisão, consequências e evidências (commit + arquivo + rastro).
-3. [`docs/HLD.md`](docs/HLD.md) — retrato da Horalis como está hoje (HEAD), linkando cada escolha à ADR vigente.
-4. [`docs/c4/`](docs/c4/) — `horalis-c1.puml` (contexto), `horalis-c2.puml` (containers) e `horalis-c3.puml` (componentes da aplicação), todos validados com `plantuml.jar -checkonly`.
-5. [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) e [`docs/postmortems/`](docs/postmortems/) — fontes originais do repositório base, não alteradas.
-6. [`contexto/`](contexto/) — rastros exportados por Camila Rocha (atas, e-mail, Slack), não alterados.
+1. [`docs/adrs/README.md`](docs/adrs/README.md): linha do tempo das 11 ADRs, grafo de relações e os 8 candidatos descartados.
+2. [`docs/adrs/`](docs/adrs/), de `ADR-001` a `ADR-011`: contexto, opções, decisão, consequências, evidências e Needs Input.
+3. [`docs/HLD.md`](docs/HLD.md): a Horalis no HEAD, com links para as ADRs vigentes.
+4. [`docs/c4/`](docs/c4/): `horalis-c1.puml` (contexto), `horalis-c2.puml` (containers) e `horalis-c3.puml` (componentes). Para validar, rode `java -jar plantuml.jar -checkonly "docs/c4/*.puml"`.
+5. [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md), [`docs/postmortems/`](docs/postmortems/) e [`contexto/`](contexto/): as fontes originais, sem alteração.

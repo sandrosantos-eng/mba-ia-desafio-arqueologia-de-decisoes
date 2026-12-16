@@ -17,6 +17,10 @@ Em 2021-02-17, Rafael Lima e Beatriz Nogueira (recém-chegada à equipe) fechara
 
 ## Opções consideradas
 
+### Estilo da API: REST (escolhido) vs. GraphQL — Needs Input
+
+O `docs/ARQUITETURA.md`, na seção "Próximos passos" (última atualização em julho de 2019), previa "App do paciente em React Native, consumindo uma API GraphQL". Na discussão de 2021-02-17, Beatriz Nogueira propõe REST com versão na URL e ninguém menciona GraphQL. As fontes não dizem se GraphQL foi reconsiderado e descartado em 2021, nem por quê. Falta saber se a troca de GraphQL para REST foi uma decisão deliberada, com motivo, ou se o plano de 2019 simplesmente foi esquecido quando o app foi de fato construído.
+
 ### Versionamento: na URL (escolhido) vs. no header
 
 Beatriz propôs versionar por URL (`/api/v1/...`); Marcos questionou se versão no header não seria "mais correto". Beatriz argumentou que a URL é mais fácil de enxergar em log e de rotear, e no app é só a base da URL. Rafael decidiu por URL, por simplicidade.
@@ -29,7 +33,7 @@ Beatriz propôs JWT por experiência prévia em outro emprego. Juliana levantou 
 
 Expor o app do paciente através de uma API REST dentro do mesmo monólito (`routes/api.php`), versionada na URL (`/api/v1`), com autenticação via Laravel Sanctum (um token por dispositivo). A API mora no mesmo monólito que o painel Blade — não houve separação de serviço.
 
-Em 2021-02-18, foi decidido que o token (`personal_access_tokens`) ficaria no schema da clínica então vigente ([ADR-002](ADR-002-isolamento-multitenant-por-schema-de-clinica.md)): o app enviaria o slug da clínica no login e no header `X-Clinica`, e o middleware ajustaria o `search_path` antes do Sanctum atuar.
+Em 2021-02-18, foi decidido que o token (`personal_access_tokens`) ficaria no schema da clínica então vigente ([ADR-002](ADR-002-isolamento-multitenant-por-schema-de-clinica.md)): o app enviaria o slug da clínica no login e no header `X-Clinica`, e o middleware ajustaria o `search_path` antes do Sanctum atuar. Depois da unificação de schema ([ADR-010](ADR-010-tenant-id-em-schema-unico-no-lugar-de-schema-por-clinica.md)), o commit `9356b12` (2022-07-12) removeu o middleware que lia o header: no HEAD, o slug da clínica só vai no login (`POST /api/v1/auth/token`) e, nas demais rotas, a clínica é identificada pelo paciente dono do token.
 
 ## Consequências
 
@@ -54,3 +58,4 @@ Em 2021-02-18, foi decidido que o token (`personal_access_tokens`) ficaria no sc
 - Arquivo: `config/sanctum.php`.
 - Arquivo: `app/Http/Controllers/Api/V1/AuthController.php`.
 - Rastro: `contexto/slack/arquitetura.md`, thread de 2021-02-17 a 2021-03-24.
+- Rastro: `docs/ARQUITETURA.md`, seção "Próximos passos" (plano de 2019 com API GraphQL, não seguido).

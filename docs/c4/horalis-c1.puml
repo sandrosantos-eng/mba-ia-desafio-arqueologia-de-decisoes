@@ -3,19 +3,23 @@
 
 title Horalis — C1 (Contexto do sistema, estado atual)
 
-Person(recepcao, "Recepção / Profissional", "Equipe da clínica que usa o painel web para gerenciar agenda e pacientes")
-Person(paciente, "Paciente", "Usa o app mobile para ver horários livres, agendar e cancelar consultas")
+Person(recepcao, "Recepção / Profissional", "Equipe da clínica que usa o painel web para gerenciar agenda, pacientes, anexos e lista de espera")
+Person(paciente, "Paciente", "Marca e cancela consultas pelo app e recebe lembretes no celular")
 
-System(horalis, "Horalis", "Monólito Laravel: painel web (Blade) + API REST (/api/v1) para agendamento de consultas em clínicas")
+System(horalis, "Horalis", "Monólito Laravel: painel web (Blade) e API REST /api/v1 para agendamento de consultas em clínicas")
 
+System_Ext(app_mobile, "App do paciente", "Aplicativo mobile, fora deste repositório, cliente da API /api/v1")
 System_Ext(whatsapp, "WhatsApp Cloud API (Meta)", "Canal principal de envio de lembretes de consulta")
-System_Ext(twilio, "Twilio", "Canal de fallback (SMS) para lembretes de consulta")
-System_Ext(sentry, "Sentry", "Coleta e agrupamento de erros da aplicação e do worker")
+System_Ext(twilio, "Twilio", "Envio de SMS, fallback dos lembretes")
+System_Ext(sentry, "Sentry", "Coleta de erros da aplicação e do worker")
 
 Rel(recepcao, horalis, "Gerencia agenda, pacientes e anexos", "HTTPS")
-Rel(paciente, horalis, "Consulta horários, agenda e cancela consultas", "HTTPS/REST")
+Rel(paciente, app_mobile, "Consulta horários, marca e cancela consultas")
+Rel(app_mobile, horalis, "Chama a API /api/v1", "HTTPS/JSON, token Sanctum")
 Rel(horalis, whatsapp, "Envia lembrete de consulta", "HTTPS")
-Rel(horalis, twilio, "Envia lembrete de consulta (fallback)", "HTTPS")
+Rel(horalis, twilio, "Envia lembrete por SMS (fallback)", "HTTPS")
+Rel(whatsapp, paciente, "Entrega o lembrete", "WhatsApp")
+Rel(twilio, paciente, "Entrega o lembrete", "SMS")
 Rel(horalis, sentry, "Reporta erros", "HTTPS")
 
 SHOW_LEGEND()

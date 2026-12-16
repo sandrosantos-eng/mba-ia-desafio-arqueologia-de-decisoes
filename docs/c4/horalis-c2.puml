@@ -4,37 +4,42 @@
 title Horalis — C2 (Containers, estado atual)
 
 Person(recepcao, "Recepção / Profissional", "Equipe da clínica")
-Person(paciente, "Paciente", "Usuário do app mobile")
+System_Ext(app_mobile, "App do paciente", "Aplicativo mobile, cliente da API /api/v1")
 
 System_Boundary(horalis, "Horalis") {
-    Container(app, "Aplicação Laravel", "PHP 8.2 / Laravel 10, nginx + PHP-FPM", "Painel Blade e API REST /api/v1, atrás de balanceador de carga, múltiplas instâncias")
-    Container(worker, "Worker de filas", "php artisan queue:work (container dedicado)", "Processa a fila 'notificacoes': envio de lembretes de consulta")
-    Container(scheduler, "Scheduler", "php artisan schedule:work (container dedicado)", "Dispara lembretes:enfileirar a cada 10 minutos")
-    ContainerDb(postgres, "Banco de dados", "PostgreSQL (Amazon RDS)", "Schema único, multi-tenant por tenant_id; CPF e notas clínicas criptografados em nível de campo")
-    ContainerDb(redis, "Redis", "Amazon ElastiCache", "Fila de jobs, cache de locks e sessões HTTP compartilhadas entre instâncias")
-    Container(s3, "Armazenamento de anexos", "Amazon S3", "Arquivos de agendamento, acesso somente por URL pré-assinada de curta duração")
+    Container(nginx, "Servidor web", "nginx 1.27", "Serve public/ e repassa PHP para o app; em produção, várias instâncias atrás de um balanceador de carga")
+    Container(app, "Aplicação", "PHP 8.2-FPM, Laravel 10", "Painel Blade e API REST /api/v1 com Sanctum; middleware tenant aplica o escopo por tenant_id")
+    Container(worker, "Worker", "PHP 8.2, queue:work redis --queue=notificacoes,default", "Executa EnviarLembreteAgendamento: WhatsApp, com SMS como fallback")
+    Container(scheduler, "Scheduler", "PHP 8.2, schedule:work", "Roda lembretes:enfileirar a cada 10 minutos, sem sobreposição")
+    ContainerDb(postgres, "Banco de dados", "PostgreSQL 16 (Amazon RDS)", "Schema único com tenant_id; cpf e notas_clinicas criptografados")
+    ContainerDb(redis, "Redis", "Redis 7.2 (Amazon ElastiCache)", "Fila notificacoes, locks de cache e sessões do painel")
+    ContainerDb(s3, "Anexos", "Amazon S3 (s3mock no ambiente local)", "Bucket horalis-anexos, sem acesso público")
 }
 
 System_Ext(whatsapp, "WhatsApp Cloud API (Meta)", "Canal principal de lembretes")
-System_Ext(twilio, "Twilio", "Canal de fallback (SMS)")
+System_Ext(twilio, "Twilio", "SMS, fallback dos lembretes")
 System_Ext(sentry, "Sentry", "Coleta de erros")
 
-Rel(recepcao, app, "Usa o painel", "HTTPS")
-Rel(paciente, app, "Usa a API /api/v1", "HTTPS/JSON, Sanctum (token)")
+Rel(recepcao, nginx, "Usa o painel", "HTTPS")
+Rel(app_mobile, nginx, "Chama a API /api/v1", "HTTPS/JSON, token Sanctum")
+Rel(nginx, app, "Repassa requisições PHP", "FastCGI, porta 9000")
 
-Rel(app, postgres, "Lê e escreve dados", "TCP, Eloquent/PDO")
-Rel(app, redis, "Sessão HTTP, lock de lembrete e produz jobs", "TCP, Redis protocol")
-Rel(app, s3, "Grava/lê anexos, gera URL pré-assinada", "HTTPS, S3 API")
+Rel(app, postgres, "Lê e grava dados", "TCP 5432, Eloquent/PDO")
+Rel(app, redis, "Guarda sessões e cache", "TCP 6379")
+Rel(app, s3, "Grava anexos e gera URL pré-assinada", "HTTPS, S3 API")
 Rel(app, sentry, "Reporta erros", "HTTPS")
 
-Rel(scheduler, app, "Dispara comando artisan no mesmo código-base", "CLI, mesmo container de imagem")
-Rel(scheduler, redis, "Agenda a execução do comando", "TCP")
+Rel(scheduler, postgres, "Lê clínicas e agendamentos das próximas 24 horas", "TCP 5432, Eloquent/PDO")
+Rel(scheduler, redis, "Despacha jobs na fila notificacoes e usa lock de cache", "TCP 6379")
+Rel(scheduler, sentry, "Reporta erros", "HTTPS")
 
-Rel(worker, redis, "Consome jobs da fila notificacoes", "TCP, Redis protocol")
-Rel(worker, postgres, "Lê agendamento/paciente, grava lembrete_enviado_em", "TCP, Eloquent/PDO")
-Rel(worker, whatsapp, "Envia lembrete (canal principal)", "HTTPS")
-Rel(worker, twilio, "Envia lembrete (fallback)", "HTTPS")
+Rel(worker, redis, "Consome jobs da fila notificacoes", "TCP 6379")
+Rel(worker, postgres, "Lê agendamento e paciente, grava lembrete_enviado_em", "TCP 5432, Eloquent/PDO")
+Rel(worker, whatsapp, "Envia lembrete", "HTTPS")
+Rel(worker, twilio, "Envia lembrete por SMS (fallback)", "HTTPS")
 Rel(worker, sentry, "Reporta erros", "HTTPS")
+
+Rel(s3, recepcao, "Entrega anexo pela URL pré-assinada", "HTTPS")
 
 SHOW_LEGEND()
 @enduml

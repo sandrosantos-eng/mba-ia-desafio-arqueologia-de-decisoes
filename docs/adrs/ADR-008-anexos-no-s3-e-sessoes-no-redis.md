@@ -13,11 +13,21 @@ Accepted
 
 ## Contexto
 
-Em 2021-08-10, Thiago Fonseca subiu uma segunda instância da aplicação atrás do balanceador (ver [ADR-007](ADR-007-migracao-de-infraestrutura-da-vps-para-aws.md)). No mesmo dia, duas falhas foram relatadas: anexos enviados pela recepção retornando 404 de forma intermitente, e usuários sendo deslogados sem motivo aparente. O diagnóstico de Juliana Prado identificou a causa raiz: anexos ficavam em `storage/app/anexos`, disco local do servidor (ver `docs/ARQUITETURA.md`), então um upload numa instância não era visível pela outra; sessões ficavam em arquivo local (`storage/framework/sessions`), então uma troca de instância entre requisições perdia a sessão do usuário. A segunda instância foi retirada imediatamente como mitigação.
+Em 2021-08-10, Thiago Fonseca avisou no `#arquitetura` que tinha subido, no fim do dia anterior, uma segunda instância da aplicação atrás do balanceador (ver [ADR-007](ADR-007-migracao-de-infraestrutura-da-vps-para-aws.md)). Na mesma manhã, duas falhas foram relatadas: anexos enviados pela recepção retornando 404 de forma intermitente, e usuários sendo deslogados sem motivo aparente. Juliana Prado diagnosticou a causa: anexos ficavam em `storage/app/anexos`, disco local do servidor (ver `docs/ARQUITETURA.md`), então um upload numa instância não era visível pela outra; sessões ficavam em arquivo local (`storage/framework/sessions`), então uma troca de instância entre requisições perdia a sessão. Rafael Lima mandou retirar a segunda instância como mitigação imediata.
 
 ## Opções consideradas
 
-As fontes não registram alternativas explicitamente descartadas — a causa raiz (armazenamento local de estado em ambiente multi-instância) aponta diretamente para armazenamento compartilhado como única solução discutida.
+### Opção escolhida — anexos no S3 com URL pré-assinada e sessões no Redis
+
+Descrita na seção Decisão.
+
+### Needs Input — outras opções avaliadas
+
+O thread de 2021-08-10 no `#arquitetura` vai direto do diagnóstico (10h45–10h47) à decisão de Rafael Lima (11h05–11h06), sem registrar nenhuma alternativa discutida nem descartada. Falta saber:
+
+- se outras formas de compartilhar o estado entre instâncias foram consideradas antes de escolher S3 e Redis (por exemplo, afinidade de sessão no balanceador, um sistema de arquivos compartilhado entre instâncias ou sessões no banco de dados) e, se foram, por que foram descartadas;
+- se manter uma única instância, sem escala horizontal, chegou a ser avaliado como solução permanente;
+- se houve discussão em call, DM ou ferramenta fora do material exportado (o `contexto/LEIA-ME.md` avisa que parte das conversas não foi recuperada).
 
 ## Decisão
 
@@ -30,12 +40,12 @@ As fontes não registram alternativas explicitamente descartadas — a causa rai
 ### Positivas
 
 - Duas instâncias da aplicação voltaram a operar simultaneamente atrás do balanceador sem inconsistência de anexos ou de sessão (confirmado por teste manual alternando instâncias em 2021-08-18).
-- Estado da aplicação (sessão, arquivos) passou a ser externo ao processo/instância, pré-requisito para escalar horizontalmente.
+- O arquivo de anexo nunca fica público: o download passa por URL pré-assinada que expira em poucos minutos, e o bucket tem bloqueio de acesso público e criptografia.
 
 ### Negativas
 
-- Introduziu dependência de disponibilidade do S3 e do Redis (ElastiCache) para funcionalidades antes resolvidas localmente (download de anexo, login).
-- Exigiu uma janela de migração de dados (cópia de ~41 mil arquivos) com checagem manual antes de apagar os originais — um processo que não se repetiria automaticamente em caso de nova mudança de armazenamento.
+- Download de anexo e login passaram a depender da disponibilidade do S3 e do Redis (ElastiCache), em vez do disco local da instância.
+- Foi preciso migrar os cerca de 41 mil arquivos existentes com o comando `anexos:migrar-para-s3` e conferir as contagens manualmente antes de apagar os originais do disco local (Juliana Prado, 2021-08-19).
 
 ## Evidências
 

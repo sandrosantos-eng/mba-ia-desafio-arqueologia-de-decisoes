@@ -13,43 +13,48 @@ Accepted — amends [ADR-005](ADR-005-abstracao-de-canal-de-lembrete-com-sms-via
 
 ## Contexto
 
-Desde 2020 ([ADR-005](ADR-005-abstracao-de-canal-de-lembrete-com-sms-via-twilio.md)), o Horalis enviava lembretes por SMS via Twilio, com a possibilidade de WhatsApp já prevista como evolução futura. Em 2023-09-12, Rafael Lima anunciou os resultados de um piloto de dois meses (julho e agosto, 40 clínicas): faltas cairam de 18% para 11% com o uso do WhatsApp como canal principal.
+Desde 2020 ([ADR-005](ADR-005-abstracao-de-canal-de-lembrete-com-sms-via-twilio.md)), os lembretes saíam por um canal único para todas as clínicas, configurado no `.env`, e o SMS via Twilio tinha entrado para reduzir faltas. Na mesma discussão de 2020, Helena Duarte já tinha pedido WhatsApp ("um dia vai ter WhatsApp, deixa preparado"). Em 2023-09-12, Rafael Lima anunciou no `#geral` o resultado de um piloto com 40 clínicas em julho e agosto: com o WhatsApp, as faltas caíram de 18% para 11%.
 
 ## Opções consideradas
 
-### Opção A — Manter apenas SMS
+### Opção A — Continuar só com SMS
 
-Questionada por Thiago Fonseca (então já na empresa, mas sem contexto histórico completo): "por que não ficamos só no SMS, já que funcionava?"
+Thiago Fonseca, que chegou à empresa depois de 2020, perguntou por que não ficar só no SMS, "já que funcionava".
 
-**Descartada**: Rafael respondeu que o SMS é o resultado do piloto com WhatsApp já ativo (18% de faltas) frente a 11% com WhatsApp — além de o SMS ser mais caro por mensagem e ter taxa de leitura menor que o WhatsApp.
+**Descartada**: Rafael respondeu que "o SMS é o 18% do piloto", ou seja, os 18% de faltas eram o patamar com SMS, contra 11% com WhatsApp. Acrescentou que o SMS é caro por mensagem e que o paciente lê muito menos SMS que WhatsApp.
 
-### Opção B — Integrar via um BSP (Business Solution Provider) terceirizado
+### Opção B — WhatsApp por um BSP (Business Solution Provider)
 
-Avaliada por Juliana Prado e pela equipe: dois BSPs foram avaliados.
+Juliana Prado contou que a equipe olhou dois BSPs.
 
-**Descartada**: os BSPs cobravam por mensagem em cima do que a própria Meta já cobra, e introduziriam mais um intermediário armazenando dados de pacientes.
+**Descartada**: os BSPs cobram por mensagem em cima do que a Meta já cobra, e seriam mais um intermediário guardando dado de paciente.
 
 ### Opção C — Integração direta com a Cloud API da Meta (escolhida)
 
-Template de mensagem aprovado no gerenciador da Meta, com uma chamada HTTP por lembrete, sem intermediário.
+Rafael descreveu como simples: template aprovado no gerenciador da Meta e uma chamada HTTP por lembrete.
 
 ## Decisão
 
-Adotar o WhatsApp, via Cloud API da Meta, como canal principal de lembretes, com fallback automático para SMS (Twilio) quando o paciente não tiver optado por WhatsApp (campo `aceita_whatsapp`, controlado no cadastro do paciente pelo painel) ou quando o envio por WhatsApp falhar. Implementado como uma nova implementação de `CanalLembrete` ([ADR-005](ADR-005-abstracao-de-canal-de-lembrete-com-sms-via-twilio.md)), combinada em uma cadeia de fallback (`CanalComFallback`) que tenta WhatsApp e, se indisponível ou recusado, cai para SMS.
+Adotar o WhatsApp, pela Cloud API da Meta, como canal principal dos lembretes em todas as clínicas, com SMS (Twilio) como fallback. O WhatsApp só é usado para pacientes com `aceita_whatsapp` marcado no cadastro. Sem aceite, ou se a mensagem falhar, sai SMS.
+
+O WhatsApp entrou como mais uma implementação de `CanalLembrete` ([ADR-005](ADR-005-abstracao-de-canal-de-lembrete-com-sms-via-twilio.md)), e a escolha deixou de ser um canal único configurado no `.env`: passou a ser uma cadeia (`CanalComFallback`, montada pela `FabricaDeCanais` a partir de `config('lembretes.canais')`) que tenta o WhatsApp e cai para o SMS. A lista de canais definida no commit `16d93d2` é `['whatsapp', 'sms']`, sem o e-mail, e a fábrica não sabe mais construir um canal de e-mail.
+
+Esta ADR emenda a [ADR-005](ADR-005-abstracao-de-canal-de-lembrete-com-sms-via-twilio.md): mantém a abstração de canal, mas troca a regra de "um canal para todos, no `.env`" por uma cadeia com fallback que depende do aceite de cada paciente.
 
 ## Consequências
 
 ### Positivas
 
-- Redução mensurada de faltas de 18% para 11% no piloto de 40 clínicas (jul-ago/2023).
-- A interface `CanalLembrete`, desenhada em 2020 justamente para permitir novos canais, absorveu o WhatsApp como nova implementação "quase sem mexer no job" (relato de Marcos Teixeira) — validação prática do desenho da ADR-005.
-- Evita dependência de um BSP intermediário adicional guardando dados de pacientes, alinhado à postura de minimizar exposição de dados sensíveis também presente em [ADR-009](ADR-009-criptografia-de-campo-para-cpf-e-notas-clinicas.md).
+- Faltas caíram de 18% para 11% nas 40 clínicas do piloto (Rafael Lima, 2023-09-12).
+- Segundo Marcos Teixeira, o WhatsApp entrou "como mais uma implementação do `CanalLembrete`" e "quase não mexemos no job". Juliana Prado resumiu: "a interface de 2020 se pagou".
+- Nenhum intermediário (BSP) a mais guardando dado de paciente.
 
 ### Negativas
 
-- Introduz dependência de um novo canal mantido por um único integrador (Meta), com templates de mensagem sujeitos a aprovação externa no gerenciador da Meta.
-- O fallback para SMS mantém a dependência do Twilio (e o custo por mensagem associado) para a fração de pacientes sem WhatsApp habilitado ou quando o envio falha.
-- O campo `aceita_whatsapp` é um controle apenas no cadastro feito pelo painel da recepção; a ata/slack registra que o app do paciente só receberia essa opção "na próxima versão", deixando uma lacuna temporária de autoatendimento para o próprio paciente controlar sua preferência.
+- O lembrete depende de dois provedores externos, Meta e Twilio, e o envio por WhatsApp depende de template aprovado no gerenciador da Meta.
+- Pacientes sem aceite de WhatsApp, ou com falha no envio, continuam no SMS, com o custo por mensagem que motivou parte da troca.
+- O aceite só podia ser marcado no cadastro do paciente, pelo painel. Beatriz Nogueira registrou que no app ele entraria "na próxima versão".
+- A classe do canal de e-mail ficou no código sem uso até ser apagada em 2023-12-05 (commit `5b4aca3`), sem rastro explicando a remoção. Como a classe já estava fora da cadeia desde esta decisão, a remoção foi tratada como limpeza, não como nova ADR (ver a lista de candidatos descartados em [docs/adrs/README.md](README.md)).
 
 ## Evidências
 
@@ -60,4 +65,6 @@ Adotar o WhatsApp, via Cloud API da Meta, como canal principal de lembretes, com
 - Arquivo: `app/Lembretes/Canais/WhatsAppCloud.php`.
 - Arquivo: `app/Lembretes/CanalComFallback.php`.
 - Arquivo: `app/Lembretes/FabricaDeCanais.php`.
+- Arquivo: `config/lembretes.php`.
 - Rastro: `contexto/slack/geral.md`, thread de 2023-09-12 a 2023-09-13.
+- Rastro: `contexto/slack/arquitetura.md`, thread de 2020-03-10 (pedido original de WhatsApp).

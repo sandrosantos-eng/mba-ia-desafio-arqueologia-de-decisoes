@@ -1,7 +1,8 @@
 ---
 status: Accepted
 data: 2019-04-02
-relacoes: []
+relacoes:
+  - relates to: [ADR-006](ADR-006-api-rest-versionada-com-laravel-sanctum.md)
 ---
 
 # ADR-001: Monólito em PHP/Laravel com Blade, sem front-end separado

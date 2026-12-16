@@ -17,11 +17,11 @@ Em 2020-02-11, Marcos Teixeira reportou que o comando de lembretes (`lembretes:e
 
 ## Opções consideradas
 
-### Opção A — `withoutOverlapping` como paliativo
+### Opção A — Só `withoutOverlapping` no schedule
 
-Impedir que a próxima execução do schedule comece antes da anterior terminar.
+Impedir que a próxima execução do schedule comece antes da anterior terminar, sem mudar o envio.
 
-**Descartada** (como solução definitiva, usada apenas como mitigação temporária): resolveria a duplicação, mas não o atraso — a execução seguinte simplesmente seria pulada, atrasando lembretes.
+**Descartada como solução isolada**: Juliana Prado apontou que resolveria a duplicação, mas não o tempo, porque a execução seguinte seria pulada e os lembretes atrasariam. Rafael Lima decidiu tirar o envio de dentro do comando e manter o `withoutOverlapping` junto com a fila ("o withoutOverlapping entra junto"). Ele continua no `app/Console/Kernel.php` no HEAD.
 
 ### Opção B — Fila com driver `database`
 
@@ -39,20 +39,19 @@ Subir um container de Redis na VPS e um worker dedicado em container separado.
 
 ## Decisão
 
-Adotar Redis como driver de fila, com um worker dedicado rodando em container próprio (com supervisor reiniciando o processo se cair). O comando `lembretes:enviar` foi substituído por `lembretes:enfileirar`, que apenas seleciona os agendamentos elegíveis e despacha um job (`EnviarLembreteAgendamento`) por lembrete na fila `notificacoes` (fila dedicada, separada da fila `default`). Foi adicionada uma trava (lock no cache por agendamento) para evitar despacho duplicado do mesmo lembrete.
+Adotar Redis como driver de fila, com um worker dedicado rodando em container próprio (com supervisor reiniciando o processo se cair), mantendo o `withoutOverlapping` no agendamento do comando. O comando `lembretes:enviar` foi substituído por `lembretes:enfileirar`, que apenas seleciona os agendamentos elegíveis e despacha um job (`EnviarLembreteAgendamento`) por lembrete na fila `notificacoes` (fila dedicada, separada da fila `default`). Foi adicionada uma trava (lock no cache por agendamento) para evitar despacho duplicado do mesmo lembrete.
 
 ## Consequências
 
 ### Positivas
 
-- Tempo do `lembretes:enfileirar` caiu para ~3 segundos (de 14 minutos no comando anterior), eliminando a sobreposição e a duplicação.
-- Processamento assíncrono e paralelizável pelo worker, independente da latência do SMTP.
-- Abriu caminho para o desenho de canais de lembrete plugáveis (ver [ADR-005](ADR-005-abstracao-de-canal-de-lembrete-com-sms-via-twilio.md)), já que o job passou a ser o ponto único de envio.
+- O `lembretes:enfileirar` passou a rodar em cerca de 3 segundos (Juliana Prado, 2020-02-17), contra 14 minutos do comando anterior, e não houve mais reclamação de lembrete duplicado (Marcos Teixeira, 2020-02-18).
+- O envio saiu do comando agendado e passou a acontecer no worker, um job por lembrete, sem depender da latência do provedor dentro do comando.
 
 ### Negativas
 
-- Passou a existir uma peça de infraestrutura adicional a operar (Redis + worker + supervisor), com necessidade de monitoramento própria (retomada depois no ajuste de timeout/retry de 2024-03, fora do escopo desta ADR).
-- Jobs na fila podem falhar e precisam de tratamento de retry — tratado por uma tabela `failed_jobs`, criada junto.
+- Passaram a existir mais peças para operar: Redis, worker e supervisor. Em 2024-03-12, uma instabilidade do provedor de SMS expôs um desalinhamento entre o timeout do job e o do worker, com jobs presos e lembretes repetidos, corrigido por ajuste de parâmetros (`contexto/slack/arquitetura.md`).
+- Jobs podem falhar e precisam de retry e registro de falhas, o que exigiu a tabela `failed_jobs` (commit `6252025`).
 
 ## Evidências
 
